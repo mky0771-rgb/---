@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>일산양일중 위치에너지 실험실</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Pretendard', 'Noto Sans KR', sans-serif; background-color: #ffffff; color: #333; padding: 15px; }
+        .container { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 15px; }
+        h1 { text-align: center; color: #1e3a8a; font-size: 24px; }
+        
+        /* 공식 표시 박스 */
+        .formula-banner { text-align: center; background: #eff6ff; border: 1px solid #bfdbfe; padding: 8px; border-radius: 8px; font-weight: bold; font-size: 18px; color: #1e40af; }
+
+        /* 조작 패널 (A/B 구분) */
+        .control-panel { display: flex; gap: 15px; justify-content: space-between; flex-wrap: wrap; }
+        .ball-card { flex: 1; min-width: 280px; padding: 12px 15px; border-radius: 8px; border: 2px solid #e2e8f0; background: #f8fafc; }
+        .card-a { border-color: #3b82f6; background: #f0f9ff; }
+        .card-b { border-color: #ef4444; background: #fef2f2; }
+        .card-title { font-weight: bold; font-size: 15px; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+        .dot-a { width: 12px; height: 12px; background: #2563eb; border-radius: 50%; display: inline-block; }
+        .dot-b { width: 12px; height: 12px; background: #dc2626; border-radius: 50%; display: inline-block; }
+
+        .control-row { display: flex; align-items: center; justify-content: space-between; margin: 4px 0; font-size: 14px; }
+        input[type=range] { width: 110px; }
+
+        .btn-group { display: flex; justify-content: center; gap: 15px; margin-top: 5px; }
+        .btn { background: #2563eb; color: white; border: none; padding: 10px 24px; border-radius: 6px; font-weight: bold; font-size: 15px; cursor: pointer; transition: 0.2s; }
+        .btn:hover { background: #1d4ed8; }
+        .btn-reset { background: #64748b; }
+        .btn-reset:hover { background: #475569; }
+
+        /* 캔버스 및 결과 표시 */
+        .canvas-container { position: relative; border: 2px solid #cbd5e1; border-radius: 10px; overflow: hidden; background: #ffffff; }
+        canvas { display: block; background: #ffffff; }
+
+        /* 우측 하단 결과 박스 */
+        .result-box { position: absolute; bottom: 12px; right: 12px; background: rgba(255, 255, 255, 0.95); padding: 10px 14px; border-radius: 8px; border: 2px solid #1e293b; min-width: 220px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
+        .result-title { font-weight: bold; color: #0f172a; margin-bottom: 6px; font-size: 13px; border-bottom: 1px solid #e2e8f0; padding-bottom: 3px; }
+        .result-group { margin-bottom: 4px; font-size: 13px; }
+        .val-a { color: #2563eb; font-weight: bold; }
+        .val-b { color: #dc2626; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>일산양일중 위치에너지 실험실</h1>
+
+    <!-- 위치에너지 공식 -->
+    <div class="formula-banner">
+        $E = 9.8mh$
+    </div>
+
+    <!-- 조건 설정 및 버튼 -->
+    <div class="control-panel">
+        <!-- 쇠구슬 A 조작 -->
+        <div class="ball-card card-a">
+            <div class="card-title"><span class="dot-a"></span> 쇠구슬 A (상단 레일)</div>
+            <div class="control-row">
+                <label for="massA">질량 (m):</label>
+                <input type="range" id="massA" min="1" max="3" step="1" value="1">
+                <span id="massA-val">1 kg</span>
+            </div>
+            <div class="control-row">
+                <label for="heightA">높이 (h):</label>
+                <input type="range" id="heightA" min="1" max="3" step="1" value="1">
+                <span id="heightA-val">1 m</span>
+            </div>
+        </div>
+
+        <!-- 쇠구슬 B 조작 -->
+        <div class="ball-card card-b">
+            <div class="card-title"><span class="dot-b"></span> 쇠구슬 B (하단 레일)</div>
+            <div class="control-row">
+                <label for="massB">질량 (m):</label>
+                <input type="range" id="massB" min="1" max="3" step="1" value="2">
+                <span id="massB-val">2 kg</span>
+            </div>
+            <div class="control-row">
+                <label for="heightB">높이 (h):</label>
+                <input type="range" id="heightB" min="1" max="3" step="1" value="2">
+                <span id="heightB-val">2 m</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="btn-group">
+        <button class="btn" id="start-btn">동시 굴리기</button>
+        <button class="btn btn-reset" id="reset-btn">초기화</button>
+    </div>
+
+    <!-- 실험 시뮬레이션 영역 -->
+    <div class="canvas-container">
+        <canvas id="simCanvas" width="940" height="420"></canvas>
+        
+        <!-- 우측 하단 결과 창 -->
+        <div class="result-box">
+            <div class="result-title">실험 결과 측정</div>
+            <div class="result-group">
+                [구슬 A] 에너지: <span class="val-a" id="energyA-res">0 J</span> | 이동거리: <span class="val-a" id="distA-res">0 cm</span>
+            </div>
+            <div class="result-group">
+                [구슬 B] 에너지: <span class="val-b" id="energyB-res">0 J</span> | 이동거리: <span class="val-b" id="distB-res">0 cm</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('simCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // 입력 및 표시 요소
+    const massAInput = document.getElementById('massA');
+    const heightAInput = document.getElementById('heightA');
+    const massBInput = document.getElementById('massB');
+    const heightBInput = document.getElementById('heightB');
+
+    const massAVal = document.getElementById('massA-val');
+    const heightAVal = document.getElementById('heightA-val');
+    const massBVal = document.getElementById('massB-val');
+    const heightBVal = document.getElementById('heightB-val');
+
+    const startBtn = document.getElementById('start-btn');
+    const resetBtn = document.getElementById('reset-btn');
+
+    const energyARes = document.getElementById('energyA-res');
+    const distARes = document.getElementById('distA-res');
+    const energyBRes = document.getElementById('energyB-res');
+    const distBRes = document.getElementById('distB-res');
+
+    // 상태 변수
+    let isRunning = false;
+    let progressA = 0, progressB = 0;
+    let moveProgressA = 0, moveProgressB = 0;
+
+    // 위치 관련 좌표값
+    const RAMP_START_X = 90;
+    const RAMP_END_X = 230;
+    const INITIAL_WOOD_X = 270;
+    const woodWidth = 45;
+    const woodHeight = 25;
+
+    // A/B 레일의 바닥 Y 좌표
+    const BOTTOM_Y_A = 180;
+    const BOTTOM_Y_B = 360;
+
+    // 높이 레벨(1~3m)별 시작 상대 Y 위치
+    function getStartY(bottomY, height) {
+        const offsetMap = { 1: 50, 2: 80, 3: 110 };
+        return bottomY - offsetMap[height];
+    }
+
+    function updateInputs() {
+        massAVal.textContent = massAInput.value + " kg";
+        heightAVal.textContent = heightAInput.value + " m";
+        massBVal.textContent = massBInput.value + " kg";
+        heightBVal.textContent = heightBInput.value + " m";
+        if (!isRunning) draw();
+    }
+
+    [massAInput, heightAInput, massBInput, heightBInput].forEach(input => {
+        input.addEventListener('input', updateInputs);
+    });
+
+    function calcValues(m, h) {
+        const energy = (9.8 * m * h).toFixed(1);
+        const distance = (m * h * 10).toFixed(1); // 1 J ≒ 1 cm 비례식 설정
+        return { energy, distance };
+    }
+
+    // 눈금자 그리기
+    function drawRuler(bottomY) {
+        ctx.fillStyle = "#f8fafc";
+        ctx.fillRect(RAMP_END_X, bottomY + 5, 670, 22);
+        ctx.strokeStyle = "#94a3b8";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(RAMP_END_X, bottomY + 5, 670, 22);
+
+        ctx.fillStyle = "#475569";
+        ctx.font = "10px sans-serif";
+        for (let i = 0; i <= 65; i += 5) {
+            let x = INITIAL_WOOD_X + (i * 8); // 1cm = 8px
+            if (x > RAMP_END_X + 660) break;
+            ctx.beginPath();
+            ctx.moveTo(x, bottomY + 5);
+            ctx.lineTo(x, bottomY + (i % 10 === 0 ? 17 : 12));
+            ctx.stroke();
+            if (i % 10 === 0) {
+                ctx.fillText(i + "cm", x - 8, bottomY + 24);
+            }
+        }
+    }
+
+    // 레일 및 환경 세트 그리기
+    function drawTrack(bottomY, height, labelText, colorTheme) {
+        const startY = getStartY(bottomY, height);
+
+        // 지지대 기둥
+        ctx.fillStyle = "#475569";
+        ctx.fillRect(RAMP_START_X - 15, bottomY - 120, 10, 120);
+
+        // 높이 표시 선
+        [1, 2, 3].forEach(h => {
+            let y = getStartY(bottomY, h);
+            ctx.strokeStyle = "#cbd5e1";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(RAMP_START_X - 20, y);
+            ctx.lineTo(RAMP_START_X - 5, y);
+            ctx.stroke();
+            ctx.fillStyle = "#64748b";
+            ctx.font = "10px sans-serif";
+            ctx.fillText(h + "m", RAMP_START_X - 38, y + 3);
+        });
+
+        // 곡선 레일
+        ctx.strokeStyle = colorTheme;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(RAMP_START_X, startY);
+        ctx.quadraticCurveTo(RAMP_START_X + 30, bottomY, RAMP_END_X, bottomY);
+        ctx.lineTo(canvas.width - 20, bottomY);
+        ctx.stroke();
+
+        // 눈금자
+        drawRuler(bottomY);
+
+        // 라벨 표시
+        ctx.fillStyle = colorTheme;
+        ctx.font = "bold 13px sans-serif";
+        ctx.fillText(labelText, 15, bottomY - 100);
+    }
+
+    // 구슬 및 나무도막 그리기
+    function drawBallAndWood(bottomY, mass, height, progress, moveProgress, ballColor, isA) {
+        const startY = getStartY(bottomY, height);
+        const { distance } = calcValues(mass, height);
+        const currentMoveDistPx = (distance * 8) * moveProgress;
+
+        // 나무도막
+        const woodX = INITIAL_WOOD_X + currentMoveDistPx;
+        ctx.fillStyle = "#d97706";
+        ctx.fillRect(woodX, bottomY - woodHeight, woodWidth, woodHeight);
+        ctx.strokeStyle = "#78350f";
+        ctx.strokeRect(woodX, bottomY - woodHeight, woodWidth, woodHeight);
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "10px sans-serif";
+        ctx.fillText("나무도막", woodX + 4, bottomY - 8);
+
+        // 쇠구슬
+        let ballRadius = 7 + (mass * 3); // 질량에 따른 크기 변화
+        let ballX, ballY;
+
+        if (progress < 1) {
+            let t = progress;
+            ballX = (1 - t) * (1 - t) * RAMP_START_X + 2 * (1 - t) * t * (RAMP_START_X + 30) + t * t * RAMP_END_X;
+            ballY = (1 - t) * (1 - t) * startY + 2 * (1 - t) * t * bottomY + t * t * bottomY;
+        } else {
+            ballX = INITIAL_WOOD_X - ballRadius + currentMoveDistPx;
+            ballY = bottomY;
+        }
+
+        // 쇠구슬 그리기
+        let grad = ctx.createRadialGradient(ballX - 2, ballY - ballRadius - 2, 1, ballX, ballY - ballRadius, ballRadius);
+        grad.addColorStop(0, '#ffffff');
+        grad.addColorStop(0.4, ballColor);
+        grad.addColorStop(1, '#0f172a');
+
+        ctx.beginPath();
+        ctx.arc(ballX, ballY - ballRadius, ballRadius, 0, Math.PI * 2);
+        ctx.fillStyle = grad;
+        ctx.fill();
+        ctx.strokeStyle = "#1e293b";
+        ctx.stroke();
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        const mA = parseInt(massAInput.value);
+        const hA = parseInt(heightAInput.value);
+        const mB = parseInt(massBInput.value);
+        const hB = parseInt(heightBInput.value);
+
+        // A 트랙 & B 트랙 구별 그리기
+        drawTrack(BOTTOM_Y_A, hA, "실험 A (상단)", "#2563eb");
+        drawTrack(BOTTOM_Y_B, hB, "실험 B (하단)", "#dc2626");
+
+        drawBallAndWood(BOTTOM_Y_A, mA, hA, progressA, moveProgressA, "#3b82f6", true);
+        drawBallAndWood(BOTTOM_Y_B, mB, hB, progressB, moveProgressB, "#ef4444", false);
+    }
+
+    function animate() {
+        if (!isRunning) return;
+
+        let activeA = false, activeB = false;
+
+        // 구슬 A 애니메이션 진행
+        if (progressA < 1) {
+            progressA += 0.03;
+            activeA = true;
+        } else if (moveProgressA < 1) {
+            moveProgressA += 0.02;
+            activeA = true;
+        }
+
+        // 구슬 B 애니메이션 진행
+        if (progressB < 1) {
+            progressB += 0.03;
+            activeB = true;
+        } else if (moveProgressB < 1) {
+            moveProgressB += 0.02;
+            activeB = true;
+        }
+
+        draw();
+
+        if (activeA || activeB) {
+            requestAnimationFrame(animate);
+        } else {
+            isRunning = false;
+            startBtn.disabled = false;
+
+            // 결과 표기
+            const resA = calcValues(parseInt(massAInput.value), parseInt(heightAInput.value));
+            const resB = calcValues(parseInt(massBInput.value), parseInt(heightBInput.value));
+
+            energyARes.textContent = resA.energy + " J";
+            distARes.textContent = resA.distance + " cm";
+
+            energyBRes.textContent = resB.energy + " J";
+            distBRes.textContent = resB.distance + " cm";
+        }
+    }
+
+    startBtn.addEventListener('click', () => {
+        if (isRunning) return;
+        isRunning = true;
+        startBtn.disabled = true;
+        progressA = 0; moveProgressA = 0;
+        progressB = 0; moveProgressB = 0;
+        animate();
+    });
+
+    resetBtn.addEventListener('click', () => {
+        isRunning = false;
+        startBtn.disabled = false;
+        progressA = 0; moveProgressA = 0;
+        progressB = 0; moveProgressB = 0;
+
+        energyARes.textContent = "0 J";
+        distARes.textContent = "0 cm";
+        energyBRes.textContent = "0 J";
+        distBRes.textContent = "0 cm";
+
+        draw();
+    });
+
+    // 최초 로드 시 렌더링
+    draw();
+</script>
+
+</body>
+</html>
